@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>成績自動批改</title>
+    
+
+  </head>
+    
+  <body>
+  <!doctype html>
+<html lang="zh-TW" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>成績自動批改</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    .answer-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 8px;
+    }
+    .answer-cell {
+      aspect-ratio: 1;
+      border: 2px solid #cbd5e0;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.75rem;
+      padding: 4px;
+      background-color: white;
+    }
+    .answer-cell:hover {
+      border-color: #4299e1;
+      transform: scale(1.05);
+    }
+    .answer-cell.active {
+      border-color: #3182ce;
+      border-width: 3px;
+      background-color: #ebf8ff;
+    }
+    .answer-cell.filled {
+      background-color: #c6f6d5;
+      border-color: #38a169;
+    }
+    .question-number {
+      font-weight: bold;
+      font-size: 0.7rem;
+      color: #4a5568;
+    }
+    .answer-display {
+      font-weight: bold;
+      color: #2d3748;
+      font-size: 0.85rem;
+    }
+    .multi-answer {
+      font-size: 0.7rem;
+    }
+    .sticky-buttons {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: white;
+      padding: 1rem;
+      border-radius: 0.5rem;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      margin-bottom: 1rem;
+    }
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal-content {
+      background: white;
+      border-radius: 1rem;
+      padding: 2rem;
+      max-width: 600px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-blue-50 to-purple-50">
+  <div class="h-full overflow-auto p-6">
+   <div class="max-w-7xl mx-auto">
+    <header class="text-center mb-8">
+     <h1 id="systemTitle" class="text-4xl font-bold text-gray-800 mb-2">成績自動批改</h1>
+     <div class="flex items-center justify-center gap-4 mb-4">
+      <div class="flex items-center gap-2"><label for="gradeInput" class="text-gray-700 font-semibold">年級/班級:</label> <input type="text" id="gradeInput" placeholder="例如: 高一年甲班" class="px-3 py-1 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+      </div>
+      <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-lg shadow"><span class="text-gray-700 font-semibold">防重新整理:</span> <button id="preventRefreshToggle" class="relative inline-flex items-center h-6 rounded-full w-11 bg-gray-300 transition-colors"> <span id="toggleIndicator" class="inline-block w-4 h-4 transform translate-x-1 bg-white rounded-full transition-transform"></span> </button> <span id="toggleStatus" class="text-sm font-bold text-gray-500">關閉</span>
+      </div>
+     </div>
+    </header>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6"><!-- Student Section -->
+     <section class="bg-white rounded-2xl shadow-xl p-6">
+      <h2 id="studentSectionTitle" class="text-2xl font-bold text-gray-800 mb-4 border-b-2 border-blue-500 pb-2">學生答案區</h2><!-- 固定的選項按鈕區 -->
+      <div class="sticky-buttons">
+       <div class="mb-3 p-3 bg-blue-50 rounded-lg">
+        <div class="flex justify-between items-center mb-2"><span class="font-bold text-gray-700">目前題號:</span> <span id="studentCurrentQuestion" class="text-2xl font-bold text-blue-600">1</span>
+        </div>
+        <div class="flex justify-between items-center mb-2"><span class="font-bold text-gray-700">目前答案:</span> <span id="studentCurrentAnswer" class="text-2xl font-bold text-green-600">無</span>
+        </div>
+       </div>
+       <div id="studentOptionButtons" class="grid grid-cols-5 gap-2 mb-3"><!-- 只有ABCDE五個按鈕 -->
+       </div><!-- 特殊符號按鈕（填充題用） -->
+       <div id="studentSymbolButtons" class="grid grid-cols-6 gap-1 mb-3" style="display: none;"><button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="√">√</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="π">π</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="±">±</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="∞">∞</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="°">°</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="≈">≈</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="≤">≤</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="≥">≥</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="÷">÷</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="×">×</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="²">²</button> <button class="symbol-btn bg-purple-400 hover:bg-purple-500 text-white font-bold py-2 rounded text-sm" data-symbol="³">³</button>
+       </div><!-- 填充題輸入框 -->
+       <div id="studentFillInput" class="mb-3" style="display: none;"><input type="text" id="studentFillTextbox" placeholder="輸入答案..." class="w-full px-3 py-2 border-2 border-purple-300 rounded-lg focus:outline-none focus:border-purple-500">
+       </div><!-- 自由輸入模式按鈕 --> <button id="toggleFreeInputBtn" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-lg transition mb-3"> 📝 開啟自由輸入模式 </button>
+       <div class="grid grid-cols-2 gap-2"><button id="studentBtnClear" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 rounded-lg transition">清除本題</button> <button id="studentBtnNew" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 rounded-lg transition">清除全部</button>
+       </div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第一大題 (單選)</h3>
+       <div id="studentPart1Grid" class="answer-grid mb-4"></div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第二大題 (複選)</h3>
+       <div id="studentPart2Grid" class="answer-grid mb-4"></div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第三大題 (填充)</h3>
+       <div id="studentPart3Grid" class="answer-grid mb-4"></div>
+      </div><button id="calculateScore" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition text-lg"> 計算分數 </button>
+      <div class="mt-4 p-4 bg-gradient-to-r from-purple-100 to-pink-100 rounded-lg">
+       <div class="text-center">
+        <div class="text-3xl font-bold text-purple-700 mb-2">
+         總分: <span id="studentScore">0</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-sm">
+         <div><span class="font-semibold">第一大題:</span> <span id="part1Score" class="font-bold text-blue-600">0</span>
+         </div>
+         <div><span class="font-semibold">第二大題:</span> <span id="part2Score" class="font-bold text-green-600">0</span>
+         </div>
+         <div><span class="font-semibold">第三大題:</span> <span id="part3Score" class="font-bold text-orange-600">0</span>
+         </div>
+        </div>
+       </div>
+      </div>
+     </section><!-- Teacher Section -->
+     <section class="bg-white rounded-2xl shadow-xl p-6">
+      <h2 id="teacherSectionTitle" class="text-2xl font-bold text-gray-800 mb-4 border-b-2 border-indigo-500 pb-2">教師答案區</h2>
+      <div class="mb-4 p-4 bg-indigo-50 rounded-lg">
+       <div class="flex justify-between items-center mb-2"><span class="font-bold text-gray-700">目前題號:</span> <span id="teacherCurrentQuestion" class="text-2xl font-bold text-indigo-600">1</span>
+       </div>
+       <div class="flex justify-between items-center mb-2"><span class="font-bold text-gray-700">目前答案:</span> <span id="teacherCurrentAnswer" class="text-2xl font-bold text-green-600">無</span>
+       </div>
+      </div>
+      <div class="mb-4 p-3 bg-yellow-50 rounded-lg border-2 border-yellow-300">
+       <p class="text-sm text-gray-700 mb-2">💡 <strong>提示：</strong>點擊任一格子即可設定該格的題號與答案</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-4"><button id="teacherBtnClear" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 rounded-lg transition">清除本題</button> <button id="teacherBtnNewPaper" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 rounded-lg transition">清除全部</button>
+      </div><!-- 批次設定題號與答案 -->
+      <div class="mb-4 p-4 bg-yellow-50 rounded-lg border-2 border-yellow-300">
+       <h3 class="font-bold text-gray-700 mb-3 text-lg">📝 依次設定題號與答案</h3>
+       <div class="mb-3"><label class="block text-sm font-semibold text-gray-700 mb-2">第一大題 (單選)</label> <button id="setPart1Btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded-lg transition"> 設定第一大題 </button>
+       </div>
+       <div class="mb-3"><label class="block text-sm font-semibold text-gray-700 mb-2">第二大題 (複選)</label> <button id="setPart2Btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-2 rounded-lg transition"> 設定第二大題 </button>
+       </div>
+       <div class="mb-3"><label class="block text-sm font-semibold text-gray-700 mb-2">第二大題 (填充)</label> <button id="setPart3Btn" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 rounded-lg transition"> 設定第三大題 </button>
+       </div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第一大題 (單選)</h3>
+       <div id="teacherPart1Grid" class="answer-grid mb-4"></div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第二大題 (複選)</h3>
+       <div id="teacherPart2Grid" class="answer-grid mb-4"></div>
+      </div>
+      <div class="mb-4">
+       <h3 class="font-bold text-gray-700 mb-2">第三大題 (填充)</h3>
+       <div id="teacherPart3Grid" class="answer-grid mb-4"></div>
+      </div><!-- 隱藏教師答案按鈕 --> <button id="toggleTeacherAnswersBtn" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 rounded-lg transition text-lg"> 👁️ 隱藏答案 </button>
+     </section>
+    </div><!-- Configuration Section -->
+    <section class="bg-white rounded-2xl shadow-xl p-6 mb-6">
+     <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b-2 border-green-500 pb-2">配分設定</h2>
+     <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+      <div><label class="block text-sm font-semibold text-gray-700 mb-1">第一大題配分</label> <input type="number" id="part1Points" value="1" min="0" max="100" step="0.1" class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+      </div>
+      <div><label class="block text-sm font-semibold text-gray-700 mb-1">第二大題配分</label> <input type="number" id="part2Points" value="2" min="0" max="100" step="0.1" class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+      </div>
+      <div><label class="block text-sm font-semibold text-gray-700 mb-1">第三大題配分</label> <input type="number" id="part3Points" value="3" min="0" max="100" step="0.1" class="w-full px-3 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500">
+      </div>
+     </div>
+    </section>
+   </div>
+  </div><!-- 自由輸入模式 Modal -->
+  <div id="freeInputModal" class="modal-overlay" style="display: none;">
+   <div class="modal-content">
+    <div class="flex justify-between items-center mb-4">
+     <h3 class="text-2xl font-bold text-gray-800">自由輸入模式</h3><button id="closeFreeInputModal" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+    </div>
+    <div class="mb-4">
+     <p class="text-gray-600 mb-2">目前題號: <span id="freeInputQuestionNum" class="font-bold text-blue-600"></span></p><label class="block text-sm font-semibold text-gray-700 mb-2">輸入答案內容:</label> <input type="text" id="freeInputTextbox" placeholder="輸入任何答案..." class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500 text-lg">
+    </div>
+    <div class="flex gap-2"><button id="confirmFreeInput" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition"> 確認 </button> <button id="cancelFreeInput" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 rounded-lg transition"> 取消 </button>
+    </div>
+   </div>
+  </div><!-- 批次設定 Modal -->
+  <div id="batchSetModal" class="modal-overlay" style="display: none;">
+   <div class="modal-content">
+    <div class="flex justify-between items-center mb-4">
+     <h3 class="text-2xl font-bold text-gray-800">批次設定 - <span id="batchPartTitle"></span></h3><button id="closeBatchModal" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+    </div>
+    <div class="mb-4 p-3 bg-blue-50 rounded-lg">
+     <p class="text-sm text-gray-700 mb-2"><strong>格式輸入：</strong></p>
+     <p class="text-sm text-gray-600 mb-1" id="batchFormatDesc"></p>
+     <p class="text-sm text-gray-600" id="batchExample"></p>
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">輸入內容:</label> <textarea id="batchInputTextarea" rows="10" placeholder="請依照格式輸入..." class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500"></textarea>
+    </div>
+    <div class="flex gap-2"><button id="confirmBatchSet" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition"> 確認設定 </button> <button id="cancelBatchSet" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 rounded-lg transition"> 取消 </button>
+    </div>
+   </div>
+  </div><!-- 教師單題輸入 Modal -->
+  <div id="teacherInputModal" class="modal-overlay" style="display: none;">
+   <div class="modal-content">
+    <div class="flex justify-between items-center mb-4">
+     <h3 class="text-2xl font-bold text-gray-800">設定題號與答案</h3><button id="closeTeacherInputModal" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">題號:</label> <input type="text" id="teacherQuestionInput" placeholder="例如: 13(2) 或 1 或 25" class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500 text-lg">
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">答案:</label> <input type="text" id="teacherAnswerInput" placeholder="例如: A 或 BCE 或 細胞" class="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:outline-none focus:border-green-500 text-lg">
+     <p class="text-xs text-gray-500 mt-1" id="teacherInputHint"></p>
+    </div>
+    <div class="flex gap-2"><button id="confirmTeacherInput" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition"> 確認 </button> <button id="cancelTeacherInput" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 rounded-lg transition"> 取消 </button>
+    </div>
+   </div>
+  </div><!-- 密碼設定 Modal -->
+  <div id="passwordSetModal" class="modal-overlay" style="display: none;">
+   <div class="modal-content max-w-md">
+    <div class="flex justify-between items-center mb-4">
+     <h3 class="text-2xl font-bold text-gray-800">🔐 設定保護密碼</h3><button id="closePasswordSetModal" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+    </div>
+    <div class="mb-4 p-3 bg-yellow-50 rounded-lg border-2 border-yellow-300">
+     <p class="text-sm text-gray-700">💡 請設定一組 4 位數字密碼來保護教師答案</p>
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">輸入密碼 (4位數字):</label> <input type="password" id="passwordSetInput" maxlength="4" placeholder="請輸入4位數字" class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500 text-center text-2xl tracking-widest">
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">確認密碼:</label> <input type="password" id="passwordConfirmInput" maxlength="4" placeholder="再次輸入密碼" class="w-full px-4 py-3 border-2 border-green-300 rounded-lg focus:outline-none focus:border-green-500 text-center text-2xl tracking-widest">
+    </div>
+    <div class="flex gap-2"><button id="confirmPasswordSet" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition"> 確認設定 </button> <button id="cancelPasswordSet" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 rounded-lg transition"> 取消 </button>
+    </div>
+   </div>
+  </div><!-- 密碼驗證 Modal -->
+  <div id="passwordVerifyModal" class="modal-overlay" style="display: none;">
+   <div class="modal-content max-w-md">
+    <div class="flex justify-between items-center mb-4">
+     <h3 class="text-2xl font-bold text-gray-800">🔒 輸入密碼</h3><button id="closePasswordVerifyModal" class="text-gray-500 hover:text-gray-700 text-3xl font-bold">×</button>
+    </div>
+    <div class="mb-4 p-3 bg-blue-50 rounded-lg border-2 border-blue-300">
+     <p class="text-sm text-gray-700">🔐 請輸入密碼以顯示教師答案</p>
+    </div>
+    <div class="mb-4"><label class="block text-sm font-semibold text-gray-700 mb-2">密碼 (4位數字):</label> <input type="password" id="passwordVerifyInput" maxlength="4" placeholder="請輸入密碼" class="w-full px-4 py-3 border-2 border-blue-300 rounded-lg focus:outline-none focus:border-blue-500 text-center text-2xl tracking-widest">
+     <p id="passwordErrorMsg" class="text-xs text-red-500 mt-1" style="display: none;">密碼錯誤，請重新輸入</p>
+    </div>
+    <div class="flex gap-2"><button id="confirmPasswordVerify" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg transition"> 確認 </button> <button id="cancelPasswordVerify" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white font-bold py-3 rounded-lg transition"> 取消 </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      system_title: "答案卡批改系統",
+      student_section_title: "學生答案區",
+      teacher_section_title: "教師答案區",
+      background_color: "#EFF6FF",
+      surface_color: "#FFFFFF",
+      text_color: "#1F2937",
+      primary_action_color: "#3B82F6",
+      secondary_action_color: "#10B981"
+    };
+
+    const state = {
+      studentAnswers: {
+        part1: Array(60).fill(''),
+        part2: Array(60).fill([]).map(() => []),
+        part3: Array(40).fill('')
+      },
+      teacherAnswers: {
+        part1: Array(60).fill(''),
+        part2: Array(60).fill([]).map(() => []),
+        part3: Array(40).fill('')
+      },
+      teacherQuestions: {
+        part1: Array(60).fill(''),
+        part2: Array(60).fill(''),
+        part3: Array(40).fill('')
+      },
+      studentCurrentPart: 1,
+      studentCurrentIndex: 0,
+      teacherCurrentPart: 1,
+      teacherCurrentIndex: 0,
+      part1Points: 1,
+      part2Points: 2,
+      part3Points: 3,
+      freeInputMode: false,
+      currentBatchPart: 1,
+      preventRefresh: false,
+      teacherAnswersHidden: false,
+      password: null,
+      passwordAttempts: 0
+    };
+
+    function initializeQuestionGrids() {
+      const studentPart1 = document.getElementById('studentPart1Grid');
+      const studentPart2 = document.getElementById('studentPart2Grid');
+      const studentPart3 = document.getElementById('studentPart3Grid');
+      
+      const teacherPart1 = document.getElementById('teacherPart1Grid');
+      const teacherPart2 = document.getElementById('teacherPart2Grid');
+      const teacherPart3 = document.getElementById('teacherPart3Grid');
+      
+      for (let i = 0; i < 60; i++) {
+        studentPart1.appendChild(createAnswerCell('student', 1, i));
+        studentPart2.appendChild(createAnswerCell('student', 2, i));
+        teacherPart1.appendChild(createAnswerCell('teacher', 1, i));
+        teacherPart2.appendChild(createAnswerCell('teacher', 2, i));
+      }
+      
+      for (let i = 0; i < 40; i++) {
+        studentPart3.appendChild(createAnswerCell('student', 3, i));
+        teacherPart3.appendChild(createAnswerCell('teacher', 3, i));
+      }
+      
+      // 學生區只有ABCDE五個按鈕
+      const optionButtonsContainer = document.getElementById('studentOptionButtons');
+      const studentOptions = ['A', 'B', 'C', 'D', 'E'];
+      studentOptions.forEach(letter => {
+        const btn = document.createElement('button');
+        btn.className = 'bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg transition text-lg';
+        btn.textContent = letter;
+        btn.addEventListener('click', () => handleStudentAnswer(letter));
+        optionButtonsContainer.appendChild(btn);
+      });
+    }
+
+    function createAnswerCell(role, part, index) {
+      const cell = document.createElement('div');
+      cell.className = 'answer-cell';
+      cell.dataset.role = role;
+      cell.dataset.part = part;
+      cell.dataset.index = index;
+      
+      const questionNum = document.createElement('div');
+      questionNum.className = 'question-number';
+      questionNum.textContent = getDisplayNumber(part, index);
+      
+      const answerDisplay = document.createElement('div');
+      answerDisplay.className = 'answer-display';
+      answerDisplay.textContent = '';
+      
+      cell.appendChild(questionNum);
+      cell.appendChild(answerDisplay);
+      
+      cell.addEventListener('click', () => {
+        if (role === 'student') {
+          state.studentCurrentPart = part;
+          state.studentCurrentIndex = index;
+          updateActiveCell('student');
+          updateCurrentQuestionDisplay('student');
+          updateStudentInputMode();
+        } else {
+          state.teacherCurrentPart = part;
+          state.teacherCurrentIndex = index;
+          updateActiveCell('teacher');
+          updateCurrentQuestionDisplay('teacher');
+          // 教師格子點擊直接開啟輸入彈窗
+          openTeacherInputModal();
+        }
+      });
+      
+      return cell;
+    }
+
+    function getDisplayNumber(part, index) {
+      if (part === 1) return state.teacherQuestions.part1[index];
+      if (part === 2) return state.teacherQuestions.part2[index];
+      if (part === 3) return state.teacherQuestions.part3[index];
+      return (index + 1).toString();
+    }
+
+    function updateAllQuestionNumbers() {
+      const allCells = document.querySelectorAll('.answer-cell');
+      allCells.forEach(cell => {
+        const part = parseInt(cell.dataset.part);
+        const index = parseInt(cell.dataset.index);
+        const questionNum = cell.querySelector('.question-number');
+        questionNum.textContent = getDisplayNumber(part, index);
+      });
+      
+      updateCurrentQuestionDisplay('student');
+      updateCurrentQuestionDisplay('teacher');
+    }
+
+    function updateActiveCell(role) {
+      const selector = `.answer-cell[data-role="${role}"]`;
+      document.querySelectorAll(selector).forEach(cell => {
+        cell.classList.remove('active');
+      });
+      
+      const part = role === 'student' ? state.studentCurrentPart : state.teacherCurrentPart;
+      const index = role === 'student' ? state.studentCurrentIndex : state.teacherCurrentIndex;
+      
+      const activeCell = document.querySelector(
+        `.answer-cell[data-role="${role}"][data-part="${part}"][data-index="${index}"]`
+      );
+      
+      if (activeCell) {
+        activeCell.classList.add('active');
+        activeCell.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function updateCurrentQuestionDisplay(role) {
+      const part = role === 'student' ? state.studentCurrentPart : state.teacherCurrentPart;
+      const index = role === 'student' ? state.studentCurrentIndex : state.teacherCurrentIndex;
+      
+      const displayNumber = getDisplayNumber(part, index);
+      const questionSpan = document.getElementById(role === 'student' ? 'studentCurrentQuestion' : 'teacherCurrentQuestion');
+      const answerSpan = document.getElementById(role === 'student' ? 'studentCurrentAnswer' : 'teacherCurrentAnswer');
+      
+      questionSpan.textContent = displayNumber;
+      
+      const answers = role === 'student' ? state.studentAnswers : state.teacherAnswers;
+      
+      if (part === 1) {
+        answerSpan.textContent = answers.part1[index] || '無';
+      } else if (part === 2) {
+        const answer = answers.part2[index];
+        answerSpan.textContent = answer.length > 0 ? answer.join('') : '無';
+      } else {
+        answerSpan.textContent = answers.part3[index] || '無';
+      }
+    }
+
+    function updateStudentInputMode() {
+      const symbolButtons = document.getElementById('studentSymbolButtons');
+      const fillInput = document.getElementById('studentFillInput');
+      const fillTextbox = document.getElementById('studentFillTextbox');
+      
+      if (state.studentCurrentPart === 3) {
+        symbolButtons.style.display = 'grid';
+        fillInput.style.display = 'block';
+        fillTextbox.value = state.studentAnswers.part3[state.studentCurrentIndex] || '';
+      } else {
+        symbolButtons.style.display = 'none';
+        fillInput.style.display = 'none';
+      }
+    }
+
+    function handleStudentAnswer(answer) {
+      const part = state.studentCurrentPart;
+      const index = state.studentCurrentIndex;
+      
+      if (part === 1) {
+        state.studentAnswers.part1[index] = answer;
+        renderStudentAnswers();
+        updateCurrentQuestionDisplay('student');
+        moveToNextQuestion('student');
+      } else if (part === 2) {
+        const current = state.studentAnswers.part2[index];
+        if (current.includes(answer)) {
+          state.studentAnswers.part2[index] = current.filter(a => a !== answer);
+        } else {
+          state.studentAnswers.part2[index] = [...current, answer].sort();
+        }
+        renderStudentAnswers();
+        updateCurrentQuestionDisplay('student');
+      }
+    }
+
+    function handleStudentClear() {
+      const part = state.studentCurrentPart;
+      const index = state.studentCurrentIndex;
+      
+      if (part === 1) {
+        state.studentAnswers.part1[index] = '';
+      } else if (part === 2) {
+        state.studentAnswers.part2[index] = [];
+      } else {
+        state.studentAnswers.part3[index] = '';
+        document.getElementById('studentFillTextbox').value = '';
+      }
+      
+      renderStudentAnswers();
+      updateCurrentQuestionDisplay('student');
+    }
+
+    function handleTeacherClear() {
+      const part = state.teacherCurrentPart;
+      const index = state.teacherCurrentIndex;
+      
+      if (part === 1) {
+        state.teacherAnswers.part1[index] = '';
+      } else if (part === 2) {
+        state.teacherAnswers.part2[index] = [];
+      } else {
+        state.teacherAnswers.part3[index] = '';
+      }
+      
+      renderTeacherAnswers();
+      updateCurrentQuestionDisplay('teacher');
+    }
+
+    function handleStudentNewPaper() {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+      messageDiv.innerHTML = `
+        <div class="bg-white rounded-lg p-6 max-w-sm mx-4">
+          <p class="text-lg mb-4">確定要清除所有學生答案嗎？</p>
+          <div class="flex gap-2 justify-end">
+            <button id="cancelClear" class="px-4 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">取消</button>
+            <button id="confirmClear" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">確認</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(messageDiv);
+      
+      document.getElementById('cancelClear').onclick = () => messageDiv.remove();
+      document.getElementById('confirmClear').onclick = () => {
+        state.studentAnswers = {
+          part1: Array(60).fill(''),
+          part2: Array(60).fill([]).map(() => []),
+          part3: Array(40).fill('')
+        };
+        renderStudentAnswers();
+        updateCurrentQuestionDisplay('student');
+        document.getElementById('studentFillTextbox').value = '';
+        showMessage('學生答案已全部清除', 'success');
+        messageDiv.remove();
+      };
+    }
+
+    function handleTeacherNewPaper() {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+      messageDiv.innerHTML = `
+        <div class="bg-white rounded-lg p-6 max-w-sm mx-4">
+          <p class="text-lg mb-4">確定要清除所有教師答案嗎？</p>
+          <div class="flex gap-2 justify-end">
+            <button id="cancelTeacherClear" class="px-4 py-2 bg-gray-300 rounded-lg hover:bg-gray-400">取消</button>
+            <button id="confirmTeacherClear" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600">確定</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(messageDiv);
+      
+      document.getElementById('cancelTeacherClear').onclick = () => messageDiv.remove();
+      document.getElementById('confirmTeacherClear').onclick = () => {
+        state.teacherAnswers = {
+          part1: Array(60).fill(''),
+          part2: Array(60).fill([]).map(() => []),
+          part3: Array(40).fill('')
+        };
+        renderTeacherAnswers();
+        updateCurrentQuestionDisplay('teacher');
+        showMessage('教師答案已全部清除', 'success');
+        messageDiv.remove();
+      };
+    }
+
+    function moveToNextQuestion(role) {
+      if (role === 'student') {
+        const maxIndex = state.studentCurrentPart === 3 ? 39 : 59;
+        if (state.studentCurrentIndex < maxIndex) {
+          state.studentCurrentIndex++;
+        } else if (state.studentCurrentPart < 3) {
+          state.studentCurrentPart++;
+          state.studentCurrentIndex = 0;
+        }
+        updateActiveCell('student');
+        updateCurrentQuestionDisplay('student');
+        updateStudentInputMode();
+      } else {
+        const maxIndex = state.teacherCurrentPart === 3 ? 39 : 59;
+        if (state.teacherCurrentIndex < maxIndex) {
+          state.teacherCurrentIndex++;
+        } else if (state.teacherCurrentPart < 3) {
+          state.teacherCurrentPart++;
+          state.teacherCurrentIndex = 0;
+        }
+        updateActiveCell('teacher');
+        updateCurrentQuestionDisplay('teacher');
+      }
+    }
+
+    function renderStudentAnswers() {
+      for (let i = 0; i < 60; i++) {
+        updateCellDisplay('student', 1, i, state.studentAnswers.part1[i]);
+        updateCellDisplay('student', 2, i, state.studentAnswers.part2[i]);
+      }
+      
+      for (let i = 0; i < 40; i++) {
+        updateCellDisplay('student', 3, i, state.studentAnswers.part3[i]);
+      }
+    }
+
+    function renderTeacherAnswers() {
+      for (let i = 0; i < 60; i++) {
+        updateCellDisplay('teacher', 1, i, state.teacherAnswers.part1[i]);
+        updateCellDisplay('teacher', 2, i, state.teacherAnswers.part2[i]);
+      }
+      
+      for (let i = 0; i < 40; i++) {
+        updateCellDisplay('teacher', 3, i, state.teacherAnswers.part3[i]);
+      }
+    }
+
+    function openPasswordSetModal() {
+      const modal = document.getElementById('passwordSetModal');
+      document.getElementById('passwordSetInput').value = '';
+      document.getElementById('passwordConfirmInput').value = '';
+      modal.style.display = 'flex';
+      document.getElementById('passwordSetInput').focus();
+    }
+
+    function closePasswordSetModal() {
+      document.getElementById('passwordSetModal').style.display = 'none';
+    }
+
+    function confirmPasswordSet() {
+      const password = document.getElementById('passwordSetInput').value;
+      const confirm = document.getElementById('passwordConfirmInput').value;
+      
+      // 驗證是否為4位數字
+      if (!/^\d{4}$/.test(password)) {
+        showMessage('請輸入4位數字密碼', 'error');
+        return;
+      }
+      
+      if (password !== confirm) {
+        showMessage('兩次密碼輸入不一致，請重新輸入', 'error');
+        return;
+      }
+      
+      state.password = password;
+      closePasswordSetModal();
+      hideTeacherAnswers();
+      showMessage('密碼設定成功！教師答案已隱藏', 'success');
+    }
+
+    function openPasswordVerifyModal() {
+      const modal = document.getElementById('passwordVerifyModal');
+      document.getElementById('passwordVerifyInput').value = '';
+      document.getElementById('passwordErrorMsg').style.display = 'none';
+      modal.style.display = 'flex';
+      document.getElementById('passwordVerifyInput').focus();
+    }
+
+    function closePasswordVerifyModal() {
+      document.getElementById('passwordVerifyModal').style.display = 'none';
+      state.passwordAttempts = 0;
+    }
+
+    function confirmPasswordVerify() {
+      const inputPassword = document.getElementById('passwordVerifyInput').value;
+      const errorMsg = document.getElementById('passwordErrorMsg');
+      
+      if (!/^\d{4}$/.test(inputPassword)) {
+        errorMsg.textContent = '請輸入4位數字';
+        errorMsg.style.display = 'block';
+        return;
+      }
+      
+      if (inputPassword === state.password) {
+        closePasswordVerifyModal();
+        showTeacherAnswers();
+        showMessage('密碼正確！已顯示教師答案', 'success');
+      } else {
+        state.passwordAttempts++;
+        errorMsg.textContent = `密碼錯誤 (第${state.passwordAttempts}次)，請重新輸入`;
+        errorMsg.style.display = 'block';
+        document.getElementById('passwordVerifyInput').value = '';
+        document.getElementById('passwordVerifyInput').focus();
+        
+        if (state.passwordAttempts >= 3) {
+          showMessage('密碼錯誤次數過多，請稍後再試', 'error');
+          setTimeout(() => {
+            closePasswordVerifyModal();
+          }, 1500);
+        }
+      }
+    }
+
+    function hideTeacherAnswers() {
+      state.teacherAnswersHidden = true;
+      const btn = document.getElementById('toggleTeacherAnswersBtn');
+      
+      btn.innerHTML = '🔒 顯示答案';
+      btn.classList.remove('bg-gray-600', 'hover:bg-gray-700');
+      btn.classList.add('bg-red-600', 'hover:bg-red-700');
+      
+      // 隱藏所有教師答案
+      document.querySelectorAll('.answer-cell[data-role="teacher"] .answer-display').forEach(el => {
+        el.style.visibility = 'hidden';
+      });
+    }
+
+    function showTeacherAnswers() {
+      state.teacherAnswersHidden = false;
+      const btn = document.getElementById('toggleTeacherAnswersBtn');
+      
+      btn.innerHTML = '👁️ 隱藏答案';
+      btn.classList.remove('bg-red-600', 'hover:bg-red-700');
+      btn.classList.add('bg-gray-600', 'hover:bg-gray-700');
+      
+      // 顯示所有教師答案
+      document.querySelectorAll('.answer-cell[data-role="teacher"] .answer-display').forEach(el => {
+        el.style.visibility = 'visible';
+      });
+    }
+
+    function toggleTeacherAnswers() {
+      if (state.teacherAnswersHidden) {
+        // 如果答案已隱藏，需要驗證密碼才能顯示
+        if (state.password === null) {
+          showMessage('請先設定密碼', 'error');
+          return;
+        }
+        openPasswordVerifyModal();
+      } else {
+        // 如果答案正在顯示，點擊後先設定密碼再隱藏
+        if (state.password === null) {
+          openPasswordSetModal();
+        } else {
+          hideTeacherAnswers();
+          showMessage('教師答案已隱藏', 'success');
+        }
+      }
+    }
+
+    function updateCellDisplay(role, part, index, answer) {
+      const cell = document.querySelector(
+        `.answer-cell[data-role="${role}"][data-part="${part}"][data-index="${index}"]`
+      );
+      
+      if (!cell) return;
+      
+      const answerDisplay = cell.querySelector('.answer-display');
+      
+      if (Array.isArray(answer)) {
+        if (answer.length > 0) {
+          answerDisplay.textContent = answer.join('');
+          answerDisplay.classList.add('multi-answer');
+          cell.classList.add('filled');
+        } else {
+          answerDisplay.textContent = '';
+          answerDisplay.classList.remove('multi-answer');
+          cell.classList.remove('filled');
+        }
+      } else {
+        if (answer) {
+          answerDisplay.textContent = answer;
+          cell.classList.add('filled');
+        } else {
+          answerDisplay.textContent = '';
+          cell.classList.remove('filled');
+        }
+      }
+    }
+
+    function calculateScore() {
+      let part1Score = 0;
+      let part2Score = 0;
+      let part3Score = 0;
+      
+      for (let i = 0; i < 60; i++) {
+        const studentAns = state.studentAnswers.part1[i];
+        const teacherAns = state.teacherAnswers.part1[i];
+        
+        if (teacherAns === '') continue;
+        
+        if (studentAns === teacherAns) {
+          part1Score += state.part1Points;
+        }
+      }
+      
+      for (let i = 0; i < 60; i++) {
+        const studentAns = state.studentAnswers.part2[i];
+        const teacherAns = state.teacherAnswers.part2[i];
+        
+        if (teacherAns.length === 0) continue;
+        if (studentAns.length === 0) continue;
+        
+        const studentSet = new Set(studentAns);
+        const teacherSet = new Set(teacherAns);
+        
+        let wrongCount = 0;
+        studentAns.forEach(ans => {
+          if (!teacherSet.has(ans)) wrongCount++;
+        });
+        teacherAns.forEach(ans => {
+          if (!studentSet.has(ans)) wrongCount++;
+        });
+        
+        if (wrongCount === 0) {
+          part2Score += state.part2Points;
+        } else if (wrongCount === 1) {
+          part2Score += state.part2Points * 0.6;
+        } else if (wrongCount === 2) {
+          part2Score += state.part2Points * 0.2;
+        }
+      }
+      
+      for (let i = 0; i < 40; i++) {
+        const teacherAns = state.teacherAnswers.part3[i];
+        const studentAns = state.studentAnswers.part3[i];
+        
+        if (teacherAns === '') continue;
+        
+        const normalizedTeacher = teacherAns.trim().toLowerCase();
+        const normalizedStudent = studentAns.trim().toLowerCase();
+        
+        if (normalizedTeacher === normalizedStudent) {
+          part3Score += state.part3Points;
+        }
+      }
+      
+      const totalScore = part1Score + part2Score + part3Score;
+      
+      document.getElementById('studentScore').textContent = Math.round(totalScore * 10) / 10;
+      document.getElementById('part1Score').textContent = Math.round(part1Score * 10) / 10;
+      document.getElementById('part2Score').textContent = Math.round(part2Score * 10) / 10;
+      document.getElementById('part3Score').textContent = Math.round(part3Score * 10) / 10;
+    }
+
+    function showMessage(text, type = 'success') {
+      const messageDiv = document.createElement('div');
+      const bgColor = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+      messageDiv.className = `fixed top-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg font-bold z-50 transition-opacity`;
+      messageDiv.textContent = text;
+      document.body.appendChild(messageDiv);
+      
+      setTimeout(() => {
+        messageDiv.style.opacity = '0';
+        setTimeout(() => messageDiv.remove(), 300);
+      }, 3000);
+    }
+
+    function openTeacherInputModal() {
+      const part = state.teacherCurrentPart;
+      const index = state.teacherCurrentIndex;
+      
+      const modal = document.getElementById('teacherInputModal');
+      const questionInput = document.getElementById('teacherQuestionInput');
+      const answerInput = document.getElementById('teacherAnswerInput');
+      const hint = document.getElementById('teacherInputHint');
+      
+      // 預填現有的題號和答案
+      if (part === 1) {
+        questionInput.value = state.teacherQuestions.part1[index] || '';
+        answerInput.value = state.teacherAnswers.part1[index] || '';
+        hint.textContent = '單選題：輸入單一選項 A-Z';
+      } else if (part === 2) {
+        questionInput.value = state.teacherQuestions.part2[index] || '';
+        answerInput.value = state.teacherAnswers.part2[index].join('') || '';
+        hint.textContent = '複選題：輸入多個選項，例如 ABC 或 ABDEFXYZ (支援A-Z所有字母)';
+      } else {
+        questionInput.value = state.teacherQuestions.part3[index] || '';
+        answerInput.value = state.teacherAnswers.part3[index] || '';
+        hint.textContent = '填充題：輸入任意文字答案';
+      }
+      
+      modal.style.display = 'flex';
+      questionInput.focus();
+    }
+
+    function closeTeacherInputModal() {
+      document.getElementById('teacherInputModal').style.display = 'none';
+    }
+
+    function confirmTeacherInput() {
+      const part = state.teacherCurrentPart;
+      const index = state.teacherCurrentIndex;
+      
+      const questionNum = document.getElementById('teacherQuestionInput').value.trim();
+      const answerValue = document.getElementById('teacherAnswerInput').value.trim();
+      
+      if (!questionNum) {
+        showMessage('請輸入題號', 'error');
+        return;
+      }
+      
+      if (!answerValue) {
+        showMessage('請輸入答案', 'error');
+        return;
+      }
+      
+      // 設定題號
+      if (part === 1) {
+        state.teacherQuestions.part1[index] = questionNum;
+      } else if (part === 2) {
+        state.teacherQuestions.part2[index] = questionNum;
+      } else {
+        state.teacherQuestions.part3[index] = questionNum;
+      }
+      
+      // 設定答案
+      if (part === 1) {
+        const answer = answerValue.toUpperCase().replace(/[^A-Z]/g, '').charAt(0);
+        state.teacherAnswers.part1[index] = answer;
+      } else if (part === 2) {
+        // 支援A-Z所有字母
+        const answers = answerValue.toUpperCase().replace(/[^A-Z]/g, '').split('').sort();
+        state.teacherAnswers.part2[index] = [...new Set(answers)]; // 去除重複字母
+      } else {
+        state.teacherAnswers.part3[index] = answerValue;
+      }
+      
+      updateAllQuestionNumbers();
+      renderTeacherAnswers();
+      closeTeacherInputModal();
+      showMessage(`已設定題號 ${questionNum}`, 'success');
+    }
+
+    function togglePreventRefresh() {
+      state.preventRefresh = !state.preventRefresh;
+      
+      const toggleBtn = document.getElementById('preventRefreshToggle');
+      const indicator = document.getElementById('toggleIndicator');
+      const status = document.getElementById('toggleStatus');
+      
+      if (state.preventRefresh) {
+        toggleBtn.classList.remove('bg-gray-300');
+        toggleBtn.classList.add('bg-green-500');
+        indicator.classList.remove('translate-x-1');
+        indicator.classList.add('translate-x-6');
+        status.textContent = '開啟';
+        status.classList.remove('text-gray-500');
+        status.classList.add('text-green-600');
+        showMessage('防重新整理已開啟！頁面將不會重新整理', 'success');
+      } else {
+        toggleBtn.classList.remove('bg-green-500');
+        toggleBtn.classList.add('bg-gray-300');
+        indicator.classList.remove('translate-x-6');
+        indicator.classList.add('translate-x-1');
+        status.textContent = '關閉';
+        status.classList.remove('text-green-600');
+        status.classList.add('text-gray-500');
+        showMessage('防重新整理已關閉！頁面可正常重新整理', 'success');
+      }
+    }
+
+    function handleBeforeUnload(e) {
+      if (state.preventRefresh) {
+        e.preventDefault();
+        e.returnValue = '';
+        return '';
+      }
+    }
+
+    function openFreeInputModal() {
+      state.freeInputMode = true;
+      const modal = document.getElementById('freeInputModal');
+      const questionNum = getDisplayNumber(state.studentCurrentPart, state.studentCurrentIndex);
+      document.getElementById('freeInputQuestionNum').textContent = questionNum;
+      
+      const part = state.studentCurrentPart;
+      const index = state.studentCurrentIndex;
+      const currentAnswer = part === 1 ? state.studentAnswers.part1[index] :
+                           part === 2 ? state.studentAnswers.part2[index].join('') :
+                           state.studentAnswers.part3[index];
+      
+      document.getElementById('freeInputTextbox').value = currentAnswer || '';
+      modal.style.display = 'flex';
+      document.getElementById('freeInputTextbox').focus();
+    }
+
+    function closeFreeInputModal() {
+      state.freeInputMode = false;
+      document.getElementById('freeInputModal').style.display = 'none';
+    }
+
+    function confirmFreeInput() {
+      const input = document.getElementById('freeInputTextbox').value.trim();
+      const part = state.studentCurrentPart;
+      const index = state.studentCurrentIndex;
+      
+      if (part === 1) {
+        state.studentAnswers.part1[index] = input;
+      } else if (part === 2) {
+        state.studentAnswers.part2[index] = input.split('').filter(c => c.trim());
+      } else {
+        state.studentAnswers.part3[index] = input;
+      }
+      
+      renderStudentAnswers();
+      updateCurrentQuestionDisplay('student');
+      closeFreeInputModal();
+      moveToNextQuestion('student');
+    }
+
+    function openBatchSetModal(part) {
+      state.currentBatchPart = part;
+      const modal = document.getElementById('batchSetModal');
+      const titleSpan = document.getElementById('batchPartTitle');
+      const formatDesc = document.getElementById('batchFormatDesc');
+      const example = document.getElementById('batchExample');
+      
+      if (part === 1) {
+        titleSpan.textContent = '第一大題 (單選)';
+        formatDesc.textContent = '每行格式: 題號 答案 (可設定任意格子的題號和答案，支援A-Z)';
+        example.textContent = '範例: 1 A 或 12(1) K 或 5 Z';
+      } else if (part === 2) {
+        titleSpan.textContent = '第二大題 (複選)';
+        formatDesc.textContent = '每題格式: 題號 答案 (多個答案可以寫，可設定任意格子，支援A-Z所有字母)';
+        example.textContent = '範例: 61 ABD 或 12(2) ACFKXYZ 或 3 BDEYZ';
+      } else {
+        titleSpan.textContent = '第三大題 (填充)';
+        formatDesc.textContent = '每行格式: 題號 答案內容 (可設定任意格子的題號和答案)';
+        example.textContent = '範例: 121 細胞 或 12(3) DNA 或 5 原子';
+      }
+      
+      modal.style.display = 'flex';
+      document.getElementById('batchInputTextarea').focus();
+    }
+
+    function closeBatchSetModal() {
+      document.getElementById('batchSetModal').style.display = 'none';
+      document.getElementById('batchInputTextarea').value = '';
+    }
+
+    function parseBatchInput(input, part) {
+      const lines = input.split('\n').filter(line => line.trim());
+      const results = [];
+      
+      for (let line of lines) {
+        line = line.trim();
+        if (!line) continue;
+        
+        // 分離題號和答案
+        const parts = line.split(/\s+/);
+        if (parts.length < 2) continue;
+        
+        const questionNum = parts[0];
+        const answer = parts.slice(1).join(' ');
+        
+        if (part === 1) {
+          // 單選題 - 支援A-Z
+          const cleanAnswer = answer.toUpperCase().replace(/[^A-Z]/g, '').charAt(0);
+          if (cleanAnswer) {
+            results.push({ questionNum, answer: cleanAnswer });
+          }
+        } else if (part === 2) {
+          // 複選題 - 支援A-Z所有字母
+          const answers = answer.toUpperCase().replace(/[^A-Z]/g, '').split('').sort();
+          const uniqueAnswers = [...new Set(answers)]; // 去除重複
+          if (uniqueAnswers.length > 0) {
+            results.push({ questionNum, answer: uniqueAnswers });
+          }
+        } else {
+          // 填充題
+          results.push({ questionNum, answer: answer });
+        }
+      }
+      
+      return results;
+    }
+
+    function confirmBatchSet() {
+      const input = document.getElementById('batchInputTextarea').value;
+      const part = state.currentBatchPart;
+      const results = parseBatchInput(input, part);
+      
+      if (results.length === 0) {
+        showMessage('無法識別輸入格式', 'error');
+        return;
+      }
+      
+      // 更新題號和答案 - 支援任意格子設定
+      const maxIndex = part === 3 ? 40 : 60;
+      
+      // 建立題號到索引的映射
+      const questionMap = new Map();
+      for (let i = 0; i < results.length; i++) {
+        const { questionNum, answer } = results[i];
+        
+        // 尋找可用的格子索引
+        let targetIndex = -1;
+        
+        // 嘗試解析題目中的數字
+        const numMatch = questionNum.match(/\d+/);
+        if (numMatch) {
+          const suggestedIndex = parseInt(numMatch[0]) - 1;
+          if (suggestedIndex >= 0 && suggestedIndex < maxIndex) {
+            targetIndex = suggestedIndex;
+          }
+        }
+        
+        // 如果建議的索引無效或已被使用，找下一個可用的索引
+        if (targetIndex === -1 || questionMap.has(targetIndex)) {
+          for (let j = 0; j < maxIndex; j++) {
+            if (!questionMap.has(j)) {
+              targetIndex = j;
+              break;
+            }
+          }
+        }
+        
+        if (targetIndex >= 0 && targetIndex < maxIndex) {
+          questionMap.set(targetIndex, { questionNum, answer });
+        }
+      }
+      
+      // 應用設定
+      questionMap.forEach((data, index) => {
+        const { questionNum, answer } = data;
+        
+        if (part === 1) {
+          state.teacherQuestions.part1[index] = questionNum;
+          state.teacherAnswers.part1[index] = answer;
+        } else if (part === 2) {
+          state.teacherQuestions.part2[index] = questionNum;
+          state.teacherAnswers.part2[index] = answer;
+        } else {
+          state.teacherQuestions.part3[index] = questionNum;
+          state.teacherAnswers.part3[index] = answer;
+        }
+      });
+      
+      updateAllQuestionNumbers();
+      renderTeacherAnswers();
+      closeBatchSetModal();
+      showMessage(`已設定 ${questionMap.size} 題`, 'success');
+    }
+
+    function setupEventListeners() {
+      // 防重新整理開關
+      document.getElementById('preventRefreshToggle').addEventListener('click', togglePreventRefresh);
+      
+      // 學生按鈕
+      document.getElementById('studentBtnClear').addEventListener('click', handleStudentClear);
+      document.getElementById('studentBtnNew').addEventListener('click', handleStudentNewPaper);
+      document.getElementById('calculateScore').addEventListener('click', calculateScore);
+
+      // 自由輸入模式
+      document.getElementById('toggleFreeInputBtn').addEventListener('click', openFreeInputModal);
+      document.getElementById('closeFreeInputModal').addEventListener('click', closeFreeInputModal);
+      document.getElementById('cancelFreeInput').addEventListener('click', closeFreeInputModal);
+      document.getElementById('confirmFreeInput').addEventListener('click', confirmFreeInput);
+      document.getElementById('freeInputTextbox').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') confirmFreeInput();
+      });
+
+      // 學生填充題輸入框處理
+      const fillTextbox = document.getElementById('studentFillTextbox');
+      fillTextbox.addEventListener('input', (e) => {
+        state.studentAnswers.part3[state.studentCurrentIndex] = e.target.value;
+        renderStudentAnswers();
+        updateCurrentQuestionDisplay('student');
+      });
+      fillTextbox.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          moveToNextQuestion('student');
+        }
+      });
+
+      // 特殊符號按鈕
+      document.querySelectorAll('.symbol-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const symbol = e.target.dataset.symbol;
+          const textbox = document.getElementById('studentFillTextbox');
+          const cursorPos = textbox.selectionStart;
+          const currentValue = textbox.value;
+          const newValue = currentValue.slice(0, cursorPos) + symbol + currentValue.slice(cursorPos);
+          textbox.value = newValue;
+          textbox.focus();
+          textbox.setSelectionRange(cursorPos + symbol.length, cursorPos + symbol.length);
+          
+          state.studentAnswers.part3[state.studentCurrentIndex] = newValue;
+          renderStudentAnswers();
+          updateCurrentQuestionDisplay('student');
+        });
+      });
+
+      // 教師按鈕
+      document.getElementById('teacherBtnClear').addEventListener('click', handleTeacherClear);
+      document.getElementById('teacherBtnNewPaper').addEventListener('click', handleTeacherNewPaper);
+      document.getElementById('toggleTeacherAnswersBtn').addEventListener('click', toggleTeacherAnswers);
+
+      // 密碼設定彈窗
+      document.getElementById('closePasswordSetModal').addEventListener('click', closePasswordSetModal);
+      document.getElementById('cancelPasswordSet').addEventListener('click', closePasswordSetModal);
+      document.getElementById('confirmPasswordSet').addEventListener('click', confirmPasswordSet);
+      document.getElementById('passwordSetInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('passwordConfirmInput').focus();
+        }
+      });
+      document.getElementById('passwordConfirmInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') confirmPasswordSet();
+      });
+
+      // 密碼驗證彈窗
+      document.getElementById('closePasswordVerifyModal').addEventListener('click', closePasswordVerifyModal);
+      document.getElementById('cancelPasswordVerify').addEventListener('click', closePasswordVerifyModal);
+      document.getElementById('confirmPasswordVerify').addEventListener('click', confirmPasswordVerify);
+      document.getElementById('passwordVerifyInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') confirmPasswordVerify();
+      });
+
+      // 只允許數字輸入
+      document.getElementById('passwordSetInput').addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^\d]/g, '');
+      });
+      document.getElementById('passwordConfirmInput').addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^\d]/g, '');
+      });
+      document.getElementById('passwordVerifyInput').addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^\d]/g, '');
+      });
+
+      // 批次設定按鈕
+      document.getElementById('setPart1Btn').addEventListener('click', () => openBatchSetModal(1));
+      document.getElementById('setPart2Btn').addEventListener('click', () => openBatchSetModal(2));
+      document.getElementById('setPart3Btn').addEventListener('click', () => openBatchSetModal(3));
+      document.getElementById('closeBatchModal').addEventListener('click', closeBatchSetModal);
+      document.getElementById('cancelBatchSet').addEventListener('click', closeBatchSetModal);
+      document.getElementById('confirmBatchSet').addEventListener('click', confirmBatchSet);
+
+      // 教師單題輸入彈窗
+      document.getElementById('closeTeacherInputModal').addEventListener('click', closeTeacherInputModal);
+      document.getElementById('cancelTeacherInput').addEventListener('click', closeTeacherInputModal);
+      document.getElementById('confirmTeacherInput').addEventListener('click', confirmTeacherInput);
+      document.getElementById('teacherQuestionInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('teacherAnswerInput').focus();
+        }
+      });
+      document.getElementById('teacherAnswerInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') confirmTeacherInput();
+      });
+      
+      document.getElementById('part1Points').addEventListener('change', () => {
+        state.part1Points = parseFloat(document.getElementById('part1Points').value) || 1;
+      });
+      document.getElementById('part2Points').addEventListener('change', () => {
+        state.part2Points = parseFloat(document.getElementById('part2Points').value) || 2;
+      });
+      document.getElementById('part3Points').addEventListener('change', () => {
+        state.part3Points = parseFloat(document.getElementById('part3Points').value) || 3;
+      });
+
+      // 全域鍵盤事件處理 - 學生區只支援A-E
+      document.addEventListener('keydown', (e) => {
+        // 防重新整理功能
+        if (state.preventRefresh) {
+          if (e.key === 'F5') {
+            e.preventDefault();
+            showMessage('防重新整理已開啟，請先關閉此功能', 'error');
+            return;
+          }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+            e.preventDefault();
+            showMessage('防重新整理已開啟，請先關閉此功能', 'error');
+            return;
+          }
+        }
+        
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        
+        const key = e.key.toUpperCase();
+        
+        // 第一大題和第二大題支援鍵盤輸入任何字母 A-Z
+        if (/^[A-Z]$/.test(key)) {
+          e.preventDefault();
+          if (state.studentCurrentPart === 1 || state.studentCurrentPart === 2) {
+            handleStudentAnswer(key);
+          }
+        }
+      });
+      
+      // 監聽頁面刷新/關閉事件
+      window.addEventListener('beforeunload', handleBeforeUnload);
+    }
+
+    async function onConfigChange(config) {
+      document.getElementById('systemTitle').textContent = config.system_title || defaultConfig.system_title;
+      document.getElementById('studentSectionTitle').textContent = config.student_section_title || defaultConfig.student_section_title;
+      document.getElementById('teacherSectionTitle').textContent = config.teacher_section_title || defaultConfig.teacher_section_title;
+      
+      const bgColor = config.background_color || defaultConfig.background_color;
+      const surfaceColor = config.surface_color || defaultConfig.surface_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+      const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+      
+      document.body.style.backgroundColor = bgColor;
+      
+      document.querySelectorAll('.bg-white').forEach(el => {
+        el.style.backgroundColor = surfaceColor;
+      });
+      
+      document.querySelectorAll('.text-gray-700, .text-gray-800, .text-gray-600').forEach(el => {
+        el.style.color = textColor;
+      });
+      
+      document.querySelectorAll('.bg-blue-500, .bg-indigo-500').forEach(el => {
+        el.style.backgroundColor = primaryColor;
+      });
+      
+      document.querySelectorAll('.bg-green-500').forEach(el => {
+        el.style.backgroundColor = secondaryColor;
+      });
+    }
+
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [
+          {
+            get: () => config.background_color || defaultConfig.background_color,
+            set: (value) => {
+              config.background_color = value;
+              if (window.elementSdk) {
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            }
+          },
+          {
+            get: () => config.surface_color || defaultConfig.surface_color,
+            set: (value) => {
+              config.surface_color = value;
+              if (window.elementSdk) {
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            }
+          },
+          {
+            get: () => config.text_color || defaultConfig.text_color,
+            set: (value) => {
+              config.text_color = value;
+              if (window.elementSdk) {
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            }
+          },
+          {
+            get: () => config.primary_action_color || defaultConfig.primary_action_color,
+            set: (value) => {
+              config.primary_action_color = value;
+              if (window.elementSdk) {
+                window.elementSdk.setConfig({ primary_action_color: value });
+              }
+            }
+          },
+          {
+            get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+            set: (value) => {
+              config.secondary_action_color = value;
+              if (window.elementSdk) {
+                window.elementSdk.setConfig({ secondary_action_color: value });
+              }
+            }
+          }
+        ],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ["system_title", config.system_title || defaultConfig.system_title],
+        ["student_section_title", config.student_section_title || defaultConfig.student_section_title],
+        ["teacher_section_title", config.teacher_section_title || defaultConfig.teacher_section_title]
+      ]);
+    }
+
+    async function init() {
+      initializeQuestionGrids();
+      setupEventListeners();
+      renderStudentAnswers();
+      renderTeacherAnswers();
+      updateCurrentQuestionDisplay('student');
+      updateCurrentQuestionDisplay('teacher');
+      updateActiveCell('student');
+      updateActiveCell('teacher');
+      updateStudentInputMode();
+      
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities,
+          mapToEditPanelValues
+        });
+      }
+    }
+
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9b6ee52df76ef1e0',t:'MTc2NzIzNzc3Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
+    
+  </body>
+  
+</html>
